@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: unds-party
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: python server.py
+    healthCheckPath: /health
+    autoDeployTrigger: 'off'
+    envVars:
+      - key: UNDS_STATE_FILE
+        value: /var/data/rooms.json
+    disk:
+      name: unds-rooms
+      mountPath: /var/data
+      sizeGB: 1
