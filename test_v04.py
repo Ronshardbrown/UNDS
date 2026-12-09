@@ -27,12 +27,12 @@ class Tests(unittest.TestCase):
   while r['phase']=='pitch':g.advance(r)
   self.assertIsNone(r['deadline']);
   for p in self.ps:self.submit(p,votes={t['id']:4 for t in rd['teams'] if p['id'] not in t['members']})
-  g.tick(r);self.assertEqual(r['phase'],'reveal');g.advance(r);self.assertEqual(r['course'],'defense')
+  g.tick(r);self.assertEqual(r['phase'],'reveal');g.advance(r);self.assertEqual(r['phase'],'standings');g.advance(r);self.assertEqual(r['course'],'defense')
  def test_defense(self):
   self.start('defense');r=self.r;self.assertAlmostEqual(r['deadline']-g.now(),15,places=0);g.advance(r);self.assertAlmostEqual(r['deadline']-g.now(),60,places=0);g.advance(r);self.assertIsNone(r['deadline'])
   for p in self.ps:
    if p['id'] in r['round']['eligible']:self.submit(p,rating=5)
-  g.tick(r);self.assertEqual(r['phase'],'reveal')
+  g.tick(r);self.assertEqual(r['phase'],'vote');g.admin(r,{'action':'skipjudge'});g.tick(r);self.assertEqual(r['phase'],'reveal')
  def test_single_team(self):
   for p in self.ps[2:]:p['status']='withdrawn'
   self.start('project');r=self.r;self.assertEqual(len(r['round']['teams']),1);g.advance(r);g.advance(r);g.advance(r);g.tick(r);self.assertEqual(r['phase'],'vote');g.admin(r,{'action':'judge','team':'1','rating':4,'version':r['version']});g.tick(r);self.assertEqual(r['phase'],'reveal')
