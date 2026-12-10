@@ -95,3 +95,11 @@ From the folder: `python3 -m venv .venv`, `source .venv/bin/activate`, `python3 
 ### Verification
 
 `python -m unittest test_v04 test_v05 -v` covers ten server checks (including entire 2- and 9-student semesters, persistence, rehearsal, late join/withdrawal). `node --check public/app.js` checks syntax. `browser_check.py` is an optional developer-only Chromium rendering regression using actual server state injected into isolated browser pages; it requires Playwright and Chromium. It tests both presenters, peer rating selection, hidden untimed timer, and phone/Dean/TV viewport widths. Browser network navigation was blocked in the build environment, so hosted device testing and print preview are still required.
+
+## V7.1 — Central Dean’s Office (recovery hotfix)
+
+No gameplay or content changes. On the admissions page select **Open Dean’s Office · Admin login**, or visit `/?view=office` directly. In Render, open the existing service > Environment, add `UNDS_DEAN_KEY` with a strong private random value of at least 24 characters, save and deploy the latest code. For example, generate a key on your Mac with `openssl rand -hex 24` and save it in your password manager. Never commit the key to GitHub or share it with guests. No additional service is required. The key is checked on the server on every office request and is not written to browser storage; ordinary room-specific Dean recovery links continue working.
+
+The central office lists surviving rooms, allows reopening them as Dean, permanently deleting a room (with confirmation), and creating a new one. Stale browser links can be forgotten without deleting server records. Missing rooms receive a recovery screen instead of repeatedly polling an invalid link. Deleted rooms, or rooms lost during a restart with no persistent state, cannot be recovered. Confirm your existing persistent disk and `UNDS_STATE_FILE=/var/data/rooms.json` if you want rooms to survive deployments. Never delete the disk to fix a stale link.
+
+For local testing: set `UNDS_DEAN_KEY` in the environment before launching the server. `python -m unittest test_v04 test_v05 test_v06 test_v07 test_v071 -v` exercises 25 tests, including HTTP authorization, persistent recovery and deletion. Browser rendering regression also passes; test the hosted office on your own devices after deployment.

@@ -74,6 +74,14 @@ def join(r,name,photo,major=None):
 
 def locate_player(r,secret): return next((p for p in r['players'].values() if not p.get('forfeited') and secrets.compare_digest(p['token'],str(secret or ''))),None)
 def host_auth(r,secret): need(secrets.compare_digest(r['host'],str(secret or '')),'Dean authorization required.')
+def office_auth(secret):
+    key=os.environ.get('UNDS_DEAN_KEY','')
+    need(len(key)>=24,'Dean’s Office is not configured. Set UNDS_DEAN_KEY on the server (24 characters or more).')
+    need(isinstance(secret,str) and secrets.compare_digest(key.encode(),secret.encode()),'Invalid Dean access key.')
+
+def office_rooms():
+    return [dict(code=r['code'],course=LABELS.get(r['course'],r['course']),phase=r['phase'],students=len([p for p in r['players'].values() if not p.get('forfeited')]),created=r['created']) for r in sorted(ROOMS.values(),key=lambda r:r['created'],reverse=True)]
+
 def tick(r):
     # A grace window avoids removing players switching apps or briefly losing network.
     for p in r['players'].values():
@@ -502,7 +510,21 @@ class Handler(BaseHTTPRequestHandler):
             with LOCK:
                 if path=='/api/create':
                     r=room_create();persist();return self.response(200,{'code':r['code'],'host':r['host']})
-                r=ROOMS.get(str(data.get('code','')).upper());need(r,'Room not found. Ask the Dean for a fresh link.')
+                if path.startswith('/api/office/'):
+                    office_auth(data.get('key'))
+                    if path=='/api/office/rooms':return self.response(200,{'rooms':office_rooms()})
+                    if path=='/api/office/create':
+                        r=room_create();persist();return self.response(200,{'code':r['code'],'host':r['host']})
+                    r=ROOMS.get(str(data.get('code','')).upper())
+                    if not r:return self.response(404,{'error':'This room no longer exists.','kind':'room_missing'})
+                    if path=='/api/office/recover':return self.response(200,{'code':r['code'],'host':r['host']})
+                    if path=='/api/office/delete':
+                        del ROOMS[r['code']];persist();return self.response(200,{'rooms':office_rooms()})
+                    raise Error('Not found.')
+                r=ROOMS.get(str(data.get('code','')).upper())
+                if not r:return self.response(404,{'error':'Room not found. It may have been deleted or lost after a server restart.','kind':'room_missing'})
+                if path=='/api/state' and data.get('host') and not secrets.compare_digest(r['host'],str(data['host'])):
+                    return self.response(403,{'error':'This saved Dean credential is no longer valid.','kind':'dean_invalid'})
                 p=locate_player(r,data.get('player'));is_host=secrets.compare_digest(r['host'],str(data.get('host','')))
                 if p and p['status']!='withdrawn':p['seen']=now();p['status']='active'
                 old_version=r['version'];old_status=[p['status'] for p in r['players'].values()];tick(r)
