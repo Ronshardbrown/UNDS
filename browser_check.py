@@ -19,6 +19,12 @@ with sync_playwright() as p:
   assert pages[speaker].locator('.stage h1').inner_text()==r['round']['q'][0];assert 'preparing' in pages[peer].locator('.stage h1').inner_text()
   g.advance(r);paint();assert 'you have the floor' in pages[speaker].locator('.stage .kicker').inner_text().lower();assert pages[2].get_by_text('Dean’s judging panel').count()==1
   g.admin(r,{'action':'judge','rating':5,'version':r['version']});g.advance(r);paint();assert pages[peer].locator('#timer').is_hidden();pages[peer].locator('[data-act="rate:defense:4"]').click();assert pages[peer].locator('[data-act="rate:defense:4"]').get_attribute('class')=='btn ';g.submit(r,ps[peer],{'version':r['version'],'rating':4});g.tick(r);paint();assert '92' in pages[speaker].locator('.bigpoints').inner_text();g.advance(r)
+ # Confidential prompt only in selected student's intro; Dean sees mission; TV sees neither.
+ g.start_course(r,'trivia');paint();chosen=0 if r['missions'][-1]['pid']==ps[0]['id'] else 1
+ assert pages[chosen].locator('.missioncard').count()==1
+ assert pages[1-chosen].locator('.missioncard').count()==0
+ assert pages[2].get_by_text('Teacher’s Pet Program').count()==1
+ assert pages[3].locator('.missioncard').count()==0
  # Intervention takes over and stays open after time expires; standings and finale render.
  g.start_course(r,'trivia');g.advance(r);g.advance(r);g.admin(r,{'action':'pop','pid':ps[0]['id']});paint()
  assert pages[0].locator('.interruption').count()==1
@@ -29,11 +35,18 @@ with sync_playwright() as p:
  for i in range(7):g.join(r,'Student '+str(i+3),'','M')
  g.next_course(r);paint()
  assert pages[3].locator('.standingstage').count()==1
- for ph in ('personal','champion','recap','ranking'):
-  if ph=='personal':g.start_course(r,'final')
-  else:g.advance(r)
+ for ph in ('grading','personal','champion','missions','recap','ranking'):
+  if ph=='grading':g.start_course(r,'final')
+  else:
+   if r['phase']=='champion':r['deadline']=g.now()-1
+   g.advance(r)
   paint()
   assert r['phase']==ph
+  if ph=='grading':
+   assert pages[2].locator('[data-award-index]').count()==6
+   assert 'Final grades' in pages[0].locator('.stage h1').inner_text()
+  if ph=='missions':assert pages[3].get_by_text('You’ve been played.').count()==1
+  if ph=='ranking':assert pages[3].locator('.rank').first.inner_text()=='🥇'
   assert pages[3].locator('.stage').count()==1
   assert pages[3].evaluate('document.documentElement.scrollHeight<=window.innerHeight+8'),('tv vertical overflow',ph,pages[3].evaluate('document.documentElement.scrollHeight'))
  assert not errors,errors

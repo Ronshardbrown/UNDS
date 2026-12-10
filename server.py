@@ -26,7 +26,7 @@ CREDITS={'trivia':3,'probation':3,'project':4,'defense':5}
 NUMBERS={'trivia':'GEN 101','probation':'ETH 303','project':'BUS 404','defense':'RES 505'}
 DUR={'trivia':(30,12),'probation':(50,0),'project':(150,60,25,15),'defense':(15,60,22,10)}
 POWERS={'hearing':3,'pardon':2,'favor':3,'misconduct':3,'pop':2,'interference':2}
-DEAN_AWARDS=['Dean’s Favorite','Federal Liability of the Year','The Audacity Scholarship','Distinguished Bullshit Laureate','Most Likely to Appeal','Honorary Doctorate']
+DEAN_AWARDS=['Dean’s Favorite','Federal Liability of the Year','The Audacity Scholarship','Distinguished Bullshit Laureate','The Dean’s Accomplice','Honorary Doctorate']
 SCRIPTS={'lobby':'Welcome to the University of No Damn Sense. Your admission was based entirely on your availability. We reviewed none of your records, and frankly, we don’t give a damn.','trivia':'Confidence is a renewable resource. Your points, however, are not.','probation':'This institution values integrity, unless compromising it improves our national ranking.','project':'You will now experience higher education’s greatest tragedy: being responsible for other people’s calendar availability.','defense':'The committee welcomes groundbreaking research, particularly if it was invented in the last fifteen seconds.','final':'Distinguished guests, questionable scholars and individuals who should have been expelled: somehow, we made it.'}
 FOLLOWUPS=['Where the hell did you obtain this data?','Was your research funded by an institution or your imagination?','Is there a scholarly source for that, or are you just loud?','Would you publish this bullshit under your legal name?','What would you say to the people funding this nonsense?']
 COMPLICATIONS=['Your CFO resigned via Instagram Live. Your budget has been cut by 60%.','Your largest investor wants a refund and a public apology. Revise the pitch.','Your spokesperson must include the phrase “financially irresponsible but spiritually aligned.”','Your competitor launched the same product for half the price. Explain why you deserve funding.']
@@ -52,7 +52,7 @@ def setphase(r,phase,duration=0):
 def room_create():
     code=''.join(RNG.choice('ABCDEFGHJKLMNPQRSTUVWXYZ23456789') for _ in range(5))
     while code in ROOMS: code=''.join(RNG.choice('ABCDEFGHJKLMNPQRSTUVWXYZ23456789') for _ in range(5))
-    r=dict(code=code,host=token(),players={},course='lobby',phase='lobby',deadline=None,paused=False,remaining=None,version=0,index=0,announcement='The university is accepting applications. The bar is refreshingly accessible.',trivia=[q for cat,n in [('trap',4),('general',3),('college',2),('hard',1)] for q in pick([q for q in TRIVIA if q[0]==cat],n)],probation=pick(PROBATION[:-4],3)+pick(PROBATION[-4:],3),projects=pick(PROJECTS,1),defense_queue=[],defense_done=[],defense_topics=pick(DEFENSE,len(DEFENSE)),round=None,allow_late=True,created=now())
+    r=dict(code=code,host=token(),players={},course='lobby',phase='lobby',deadline=None,paused=False,remaining=None,version=0,index=0,announcement='The university is accepting applications. The bar is refreshingly accessible.',trivia=[q for cat,n in [('trap',3),('general',2),('college',3),('hard',2)] for q in pick([q for q in TRIVIA if q[0]==cat],n)],probation=pick(PROBATION[:-4],3)+pick(PROBATION[-4:],3),projects=pick(PROJECTS,1),defense_queue=[],defense_done=[],defense_topics=pick(DEFENSE,len(DEFENSE)),round=None,allow_late=True,created=now())
     r.update(major_suggestion_sets=set(),announcement_at=now(),announcement_id=1,powers=POWERS.copy(),dean=dict(name='Dean Brown',photo=''),dean_awards={},event=None,history=[],dean_judges={}); RNG.shuffle(r['trivia']); RNG.shuffle(r['probation']); ROOMS[code]=r; return r
 
 def join(r,name,photo,major=None):
@@ -86,15 +86,58 @@ def tick(r):
 
 RULES={
  'trivia':dict(steps=['Choose the best answer. Read carefully; some questions are sneakier than they look.','Choose your wager: low risk, confident or reckless. Correct answers earn 65, 85 or 100 points; incorrect answers earn 35, 15 or 0.','Lock your answer. Results appear as soon as everyone submits (or time expires). Tap Continue after reviewing your result.'],demo='A race runner passes the person in second place. What position is the runner in now?',options=['First','Second','Third','Impossible to know'],correct=1,feedback='Second place. You took their position, not first place.'),
- 'probation':dict(steps=['Read the fictional case. Your assigned classmate is the person your targeted choices could penalize; they are not necessarily targeting you.','Pick a move. Some choices affect only your own grade, others deduct points from your assigned classmate, and some deduct points from every other student. Your own decision always has a base grade.','You have ONE shield for the entire course. Arm it before locking a decision to cancel every incoming penalty from other students in that case. It cannot change your own base grade. It is spent even if nobody targets you.','Read your private statement: each anonymous penalty, amount deducted or blocked, and your final score. Nobody sees who sent the penalties. Tap Continue when ready.'],demo='A donor offers you a scholarship if you blame your assigned classmate for the missing catering budget. What is your move?',options=['Take the blame yourself','Accept the deal and blame the classmate','Demand an audit of the entire class','Decline and protect your grade'],correct=None,feedback='There is no right moral answer. In a live case, these moves can have different base grades and affect you, a classmate or everyone else.'),
+ 'probation':dict(steps=['Read the fictional case. Your assigned classmate is the person your targeted choices could penalize; they are not necessarily targeting you.','Pick a move. Some choices affect only your own grade, others deduct points from your assigned classmate, and some deduct points from every other student. Your own decision always has a base grade; some moves also add or subtract up to 0.10 cumulative GPA. A shield never cancels a cost you choose yourself.','You have ONE shield for the entire course. Arm it before locking a decision to cancel every incoming penalty from other students in that case. It cannot change your own base grade. It is spent even if nobody targets you.','Read your private statement: each anonymous penalty, amount deducted or blocked, and your final score. Nobody sees who sent the penalties. Tap Continue when ready.'],demo='A donor offers you a scholarship if you blame your assigned classmate for the missing catering budget. What is your move?',options=['Take the blame yourself','Accept the deal and blame the classmate','Demand an audit of the entire class','Decline and protect your grade'],correct=None,feedback='There is no right moral answer. In a live case, these moves can have different base grades and affect you, a classmate or everyone else.'),
  'project':dict(steps=['Find your team using the giant colored letter on your phone. Gather in person and tap Ready.','Each team gets a different crisis and each member a role. Build one bold pitch together in 150 seconds. Include a solution, a concrete number, and a memorable slogan.','Present in 60 seconds per team. The Dean may add a surprise complication or ask a follow-up.','Grade the other teams from 1 to 5; there is no voting timer. If there is just one team, the Dean grades it.'],demo='Practice pitch: Your luxury hotel accidentally advertises a parking garage as an ocean-view suite. Which angle would you pitch?',options=['Rebrand it as an exclusive urban retreat','Refund guests and redesign the experience','Offer a ridiculous upgrade package','Invent an entirely new business model'],correct=None,feedback='Any creative direction works if you can defend it. In the real project, combine your ideas with your teammate.'),
  'defense':dict(steps=['When your name is called, read your thesis and required terms. You have 15 seconds to prepare.','Defend the thesis aloud for up to 60 seconds. Work the required terms into your argument.','The Dean may ask a follow-up. Classmates rate delivery, creativity and persuasion from 1 to 5 without a timer. The Dean’s locked rating counts for 60%, and peer ratings for 40%; if the Dean skips, peer ratings count for 100%.'],demo='Practice thesis: Why every group chat needs a constitution. Pick an argument starter.',options=['Screenshots are legally binding','The group chat needs separation of powers','Due process before removing a member','An emergency clause for unread messages'],correct=None,feedback='Each argument could work. Try saying one sentence out loud before tapping Ready.')}
+MISSIONS=[
+ ('Victim of the Institution','Convince another student that you are the victim of an academic conspiracy. Get them to publicly defend you or question the university on your behalf.',1,None),
+ ('Manufactured Outrage','Convince two students to publicly dispute an answer revealed by the university.',2,'trivia'),
+ ('The People’s Champion','Get three students to applaud you for something that absolutely does not deserve applause.',3,None),
+ ('Misdirected Anger','Convince another student to blame the Dean for their own incorrect answer.',1,'trivia'),
+ ('Academic Vocabulary','Naturally incorporate the phrase “institutional negligence” into three separate conversations.',1,None),
+ ('The Rumor Mill','Invent a ridiculous, harmless fictional university policy. Convince at least three classmates it is legitimate, and get at least one to independently repeat it to someone else. Do not misrepresent actual game rules or scores.',3,None),
+ ('The Standing Ovation','Get at least two classmates to stand up and applaud at the same time.',2,None),
+ ('Objection, Your Honor','Get another student to verbally object to a decision made by the Dean.',1,None),
+ ('Union Representative','Convince two classmates to agree that the university’s grading system is unfair.',2,None),
+]
+def assign_mission(r,c):
+    missions=r.setdefault('missions',[])
+    if any(m['course']==c for m in missions):return
+    ids=active(r);seen={m['pid'] for m in missions};used={m['title'] for m in missions}
+    options=[m for m in MISSIONS if m[2]<=len(ids)-1 and (not m[3] or m[3]==c) and m[0] not in used]
+    if not options:options=[m for m in MISSIONS if m[2]<=len(ids)-1 and (not m[3] or m[3]==c)]
+    if ids and options:
+        title,text,*_=RNG.choice(options);missions.append(dict(course=c,pid=RNG.choice([x for x in ids if x not in seen] or ids),title=title,text=text,status='assigned',claimed=False))
+def settle_missions(r):
+    for m in r.get('missions',[]):
+        p=r['players'].get(m['pid'])
+        if not p or p.get('forfeited') or p['status']=='withdrawn':m['status']='cancelled'
+        elif m['status']=='success' and not m.get('paid'):
+            adjust(p,.20);m['paid']=True
+        elif m['status']=='assigned':m['status']='incomplete'
+def recommend_awards(r):
+    ps=[p for p in r['players'].values() if not p.get('forfeited') and p['status']!='withdrawn']
+    winners=awards(r)
+    metrics=[lambda p:p.get('positive_dean',0),lambda p:p.get('trouble',0),lambda p:p['stats'].get('confident_wrong',0)+p['stats'].get('snitch',0),lambda p:p['stats'].get('defense',0)+p['stats'].get('project',0),lambda p:sum(m['pid']==p['id'] and m['status']=='success' for m in r.get('missions',[])),lambda p:gpa(p) if winners.get(p['id'])!='Valedictorian' else -1]
+    out={}
+    for a,metric in zip(DEAN_AWARDS,metrics):
+        if ps:
+            best=max(ps,key=lambda p:(metric(p),gpa(p)))
+            if metric(best)>0:out[a]=best['id']
+    return out
+def finalize_awards(r):
+    settle_missions(r)
+    recommendations=recommend_awards(r)
+    for a in DEAN_AWARDS:
+        if a not in r['dean_awards'] and a in recommendations:r['dean_awards'][a]=recommendations[a]
+    r['dean_awards']={a:pid for a,pid in r['dean_awards'].items() if pid and pid in r['players'] and not r['players'][pid].get('forfeited')}
+    setphase(r,'personal',8)
 def start_course(r,c):
     r['course']=c;r['index']=0;r['round']=None;r['event']=None
     if c in COURSES:
-        r['ready']={};setphase(r,'intro')
+        r['ready']={};assign_mission(r,c);setphase(r,'intro')
     else:
-        setphase(r,'personal',8)
+        setphase(r,'grading',45)
 def begin_course(r):
     c=r['course']
     if c=='trivia': start_trivia(r)
@@ -167,7 +210,7 @@ def finish_question(r):
     else:
         q=rd['q'];base={};ledger={pid:[] for pid in rd['answers']}
         for pid,a in rd['answers'].items():
-            opt=q[1][a['choice']];base[pid]=opt[1];target=rd['targets'].get(pid);scope=opt[3] if len(opt)>3 else 'target'
+            opt=q[1][a['choice']];base[pid]=opt[1];adjust(r['players'][pid],opt[4] if len(opt)>4 else 0);target=rd['targets'].get(pid);scope=opt[3] if len(opt)>3 else 'target'
             recipients=list(ledger) if scope=='all' else [target]
             for other in recipients:
                 if other!=pid and other in ledger and opt[2]<0:
@@ -176,7 +219,7 @@ def finish_question(r):
         for pid,a in rd['answers'].items():
             incoming=sum(x['amount'] for x in ledger[pid]);deduction=0 if a['shield'] else incoming
             pts=max(0,min(100,base[pid]-deduction));grade(r,pid,course,pts)
-            result[pid]=dict(choice=a['choice'],points=pts,shield=a['shield'],impact=-deduction,blocked=incoming if a['shield'] else 0,base=base[pid],penalties=ledger[pid])
+            result[pid]=dict(choice=a['choice'],points=pts,shield=a['shield'],impact=-deduction,blocked=incoming if a['shield'] else 0,base=base[pid],penalties=ledger[pid],personal=q[1][a['choice']][4] if len(q[1][a['choice']])>4 else 0)
         if any(ledger.values()) and RNG.random()<.25: announce(r,RNG.choice(['The registrar has received several anonymous acts of generosity. None were generous.','The Board appreciates your commitment to creative accounting.','Someone has been funding their education with somebody else’s GPA.']))
     rd['result']=result;r['ready']={};setphase(r,'reveal')
 def start_project(r):
@@ -191,7 +234,7 @@ def start_project(r):
         roles.update({pid:ROLES[j%len(ROLES)] for j,pid in enumerate(members)})
     r['round']=dict(q=r['projects'][r['index']],eligible=ids,teams=teams,roles=roles,pitch=0,votes={},result={});r['ready']={};setphase(r,'gather')
 def repair_teams(r):
-    rd=r['round'];live=active(r)
+    rd=r['round'];live=[p['id'] for p in r['players'].values() if p['status']!='withdrawn' and not p.get('forfeited')]
     for t in rd['teams']:
         m=[x for x in t['members'] if x in live]
         if t['speaker'] not in m:t['speaker']=m[0] if m else None
@@ -210,7 +253,7 @@ def finish_project(r):
         pts=result[t['id']]
         if pts is not None:
             for pid in t['members']:
-                if available(r,pid):grade(r,pid,'project',pts);r['players'][pid]['stats']['project']+=pts
+                if r['players'][pid]['status']!='withdrawn':grade(r,pid,'project',pts);r['players'][pid]['stats']['project']+=pts
     setphase(r,'reveal',DUR['project'][3])
 def start_defense(r):
     if len(r['defense_done'])>=12:return next_course(r)
@@ -224,11 +267,16 @@ def finish_defense(r):
     setphase(r,'reveal',DUR['defense'][3])
 def advance(r):
     if r['event']: raise Error('Issue a verdict before continuing.')
-    c=r['course'];ph=r['phase'];rd=r['round'];r['paused']=False;r['remaining']=None
+    c=r['course'];ph=r['phase'];rd=r['round']
+    if c=='final' and ph=='champion' and (r['paused'] or (r.get('deadline') and now()<r['deadline'])):return
+    r['paused']=False;r['remaining']=None
     if c=='lobby': need(len(active(r))>=2,'Enroll at least two students before starting.');return next_course(r)
     if c=='final':
-        if ph in ('expelled','personal'):return setphase(r,'champion',10)
-        if ph=='champion':return setphase(r,'recap',12)
+        if ph=='grading':return finalize_awards(r)
+        if ph in ('expelled','personal'):return setphase(r,'champion',20)
+        if ph=='champion':
+            return setphase(r,'missions',18) if r.get('missions') else setphase(r,'recap',12)
+        if ph=='missions':return setphase(r,'recap',18)
         if ph=='recap':return setphase(r,'ranking')
         return
     if ph=='standings':return next_course(r)
@@ -282,10 +330,18 @@ def view(r,p=None,is_host=False):
     s=dict(code=r['code'],course=c,label=LABELS[c],phase=ph,index=r['index']+1,version=r['version'],deadline=r['deadline'],serverTime=now(),paused=r['paused'],remaining=r['remaining'],announcement=r['announcement'],allowLate=r['allow_late'],players=standings(r),active=len(active(r)),me=player_public(p) if p else None,immunity=p['immunity'] if p else None,host=is_host,round=None)
     s['announcementId']=r.get('announcement_id',0);s['announcementAt']=r.get('announcement_at',0);s['readyCount']=sum(x in r.get('ready',{}) for x in required(r));s['readyExpected']=len(required(r));s['ready']=pid in r.get('ready',{});s['readyEligible']=pid in required(r);s['dean']=r['dean'];s['event']=dict(r['event']) if r['event'] else None;
     if s['event'] and not (is_host or pid==s['event']['pid'] or not p):s['event'].pop('text',None)
-    s['deanAwards']=r['dean_awards'];s['announcementByDean']=r.get('announcement_by_dean',False);s['announcementToStudents']=r.get('announcement_to_students',False)
+    s['deanAwards']=r['dean_awards'] if is_host or (c=='final' and ph in ('recap','ranking')) else {};
+    if p and c in COURSES and ph!='standings':
+        m=next((m for m in r.get('missions',[]) if m['pid']==pid and m['course']==c),None)
+        if m:s['mission']=dict(m)
+    if c=='final' and ph in ('missions','recap','ranking'):s['missionReveal']=[dict(m) for m in r.get('missions',[]) if m['status']!='cancelled']
+    s['announcementByDean']=r.get('announcement_by_dean',False);s['announcementToStudents']=r.get('announcement_to_students',False)
     for public in s['players']+([s['me']] if s['me'] else []):public['photo']=photo_url(r,public['id'],public['photo'])
     s['dean']=dict(r['dean'],photo=photo_url(r,'dean',r['dean']['photo']))
     if is_host: s['deanPrivate']=dict(powers=r['powers'],script=SCRIPTS[c],followup=FOLLOWUPS[(r['version']//3)%len(FOLLOWUPS)],history=r['history'][-8:])
+    if is_host:
+        s['deanPrivate']['missions']=r.get('missions',[])
+        if c=='final' and ph=='grading':s['deanPrivate']['recommendations']=recommend_awards(r)
     if c=='final': s['awards']=awards(r);s['song']=SONG;s['recap']=superlatives(r)
     if c in COURSES:s.update(credits=CREDITS[c],number=NUMBERS[c])
     if ph=='intro':s['rules']={k:v for k,v in RULES[c].items() if k not in ('correct','feedback')};return s
@@ -294,7 +350,7 @@ def view(r,p=None,is_host=False):
     if c in ['trivia','probation']:
         q=rd['q'];opts=q[2] if c=='trivia' else [a[0] for a in q[1]]
         target=rd.get('targets',{}).get(pid);s['round']=dict(question=q[1] if c=='trivia' else q[0],options=opts,total=len(r[c]),eligible=pid in rd['eligible'],submitted=pid in rd['answers'],answered=sum(x in rd['answers'] for x in rd['eligible'] if available(r,x)),expected=sum(available(r,x) for x in rd['eligible']),target=r['players'][target]['name'] if target else None)
-        if c=='probation' and p and ph=='question':s['round']['effects']=[('Your own grade only' if not o[2] else 'Every other student' if len(o)>3 and o[3]=='all' else 'Assigned classmate') for o in q[1]]
+        if c=='probation' and p and ph=='question':s['round']['effects']=[('Your own grade only' if not o[2] else 'Every other student' if len(o)>3 and o[3]=='all' else 'Assigned classmate') + (f' · Your GPA {o[4]:+.2f}' if len(o)>4 and o[4] else '') for o in q[1]]
         if is_host:
             s['deanPrivate']['answers']={k:v['choice'] for k,v in rd['answers'].items()}
             if c=='trivia':s['deanPrivate'].update(correct=q[3],explanation=q[4],commentary='Before we proceed, the wording of that question will be discussed with our legal department.' if ph=='reveal' and rd['result'] and sum(x['choice']==q[3] for x in rd['result'].values())<len(rd['result'])/2 else 'The administration remains cautiously optimistic about your academic ambitions.')
@@ -313,7 +369,10 @@ def view(r,p=None,is_host=False):
     return s
 
 def submit(r,p,data):
-    need(p and p['status']=='active','You are not currently enrolled as active.');need(not r['paused'] and not r['event'],'Class is paused.');need(data.get('version')==r['version'],'That assignment has already ended.')
+    need(p and p['status']=='active','You are not currently enrolled as active.')
+    if data.get('missionClaim') is True:
+        m=next((m for m in r.get('missions',[]) if m['pid']==p['id'] and m['course']==r['course'] and m['status']=='assigned'),None);need(m and r['phase']!='standings','Your mission deadline has passed.');m['claimed']=True;return
+    need(not r['paused'] and not r['event'],'Class is paused.');need(data.get('version')==r['version'],'That assignment has already ended.')
     pid=p['id'];c=r['course'];ph=r['phase'];rd=r['round']
     if data.get('ready') is True and (ph in ('intro','gather') or (ph=='reveal' and c in ('trivia','probation'))):
         need(pid in required(r),'Wait for the next assignment.');need(ph!='intro' or (type(data.get('demo'))==int and 0<=data['demo']<len(RULES[c]['options'])),'Complete the practice assignment first.');r['ready'][pid]=True;return
@@ -360,8 +419,10 @@ def admin(r,data):
         if photo:
             need(isinstance(photo,str) and photo.startswith('data:image/jpeg;base64,') and len(photo)<=260000,'Use a smaller JPEG selfie.');need(base64.b64decode(photo.split(',',1)[1],validate=True).startswith(b'\xff\xd8'),'Invalid selfie.')
         r['dean']=dict(name=name,photo=photo)
+    elif a=='missionVerdict':
+        need(r['course']!='final' or r['phase']=='grading','Mission reviews are closed.');m=next((m for m in r.get('missions',[]) if m['course']==data.get('course')),None);v=data.get('verdict');need(m and v in ('success','compromised','incomplete'),'Choose a mission and verdict.');p=r['players'].get(m['pid']);need(p and not p.get('forfeited') and p['status']!='withdrawn','Student withdrew.');m['status']=v
     elif a=='award':
-        need(r['course']=='final','Awards open at commencement.');pid=data.get('pid');award=data.get('award');need(pid in r['players'] and award in DEAN_AWARDS,'Choose a student and award.');r['dean_awards'][award]=pid;record(r,f"{r['dean']['name']} awards {award} to {r['players'][pid]['name']}.")
+        need(r['course']=='final' and r['phase']=='grading','Awards are open during final grading.');pid=data.get('pid');award=data.get('award');need((pid=='' or pid in r['players'] and not r['players'][pid].get('forfeited')) and award in DEAN_AWARDS,'Choose a student and award.');r['dean_awards'][award]=pid
     elif a=='skipjudge':
         need(r['course']=='defense' and r['phase'] in ('speak','vote'),'No defense to grade.');r['round']['dean_locked']=True;r['round'].pop('dean_vote',None)
     elif a=='judge':
@@ -374,8 +435,8 @@ def admin(r,data):
         if a=='pardon':need(p.get('violations',0)>0,'This student has no Dean-issued violations to pardon.')
         use_power(r,a)
         if a=='misconduct':p['violations']=p.get('violations',0)+1;adjust(p,-.25);p['trouble']=p.get('trouble',0)+1;msg=RNG.choice([f"{p['name']}, the Board has charged you an audacity tax. −0.25 GPA.",f"{p['name']}, your scholarship has been converted into a processing fee. −0.25 GPA.",f"{p['name']}, please report to the Office of Doing Too Damn Much. −0.25 GPA."])
-        elif a=='pardon':p['violations']-=1;adjust(p,.25);msg=RNG.choice([f"{p['name']}, your file has mysteriously disappeared from Student Conduct. +0.25 GPA.",f"{p['name']}, the evidence has been misplaced in a very expensive handbag. +0.25 GPA."])
-        else:adjust(p,.25);msg=RNG.choice([f"{p['name']}, the Dean finds your presence fiscally advantageous. Collect +0.25 GPA.",f"{p['name']}, the Board has discovered you are its favorite tax write-off. +0.25 GPA.",f"{p['name']}, your immaculate vibes qualify for a merit scholarship. +0.25 GPA."])
+        elif a=='pardon':p['violations']-=1;adjust(p,.25);p['positive_dean']=p.get('positive_dean',0)+1;msg=RNG.choice([f"{p['name']}, your file has mysteriously disappeared from Student Conduct. +0.25 GPA.",f"{p['name']}, the evidence has been misplaced in a very expensive handbag. +0.25 GPA."])
+        else:adjust(p,.25);p['positive_dean']=p.get('positive_dean',0)+1;msg=RNG.choice([f"{p['name']}, the Dean finds your presence fiscally advantageous. Collect +0.25 GPA.",f"{p['name']}, the Board has discovered you are its favorite tax write-off. +0.25 GPA.",f"{p['name']}, your immaculate vibes qualify for a merit scholarship. +0.25 GPA."])
         record(r,msg+' '+str(data.get('text',''))[:140])
     elif a in ['hearing','pop']:
         need(r['course'] not in ['lobby','final'] and not r['event'],'No intervention available right now.');p=r['players'].get(data.get('pid'));need(p and p['status']=='active','Choose an active student.');use_power(r,a)
@@ -387,6 +448,7 @@ def admin(r,data):
     elif a=='verdict':
         e=r['event'];need(e,'No hearing or quiz is open.');v=data.get('verdict');need(v in ['pass','fail','neutral'],'Choose a verdict.');p=r['players'][e['pid']];delta=.25 if v=='pass' else -.25 if v=='fail' else 0
         if delta:adjust(p,delta)
+        if delta>0:p['positive_dean']=p.get('positive_dean',0)+1
         if delta<0:p['violations']=p.get('violations',0)+1
         close_event(r);record(r,f"{p['name']}: "+{'pass':'Distinguished performance (+0.25 GPA).','fail':'Guilty of academic foolishness (−0.25 GPA).','neutral':'Dismissed on a technicality.'}[v])
     elif a=='interference':
@@ -455,7 +517,11 @@ class Handler(BaseHTTPRequestHandler):
                 if path=='/api/state':return self.response(200,view(r,p,is_host))
                 if path=='/api/submit':need(not is_host,'The Dean is not a contestant.');submit(r,p,data);r['saved_at']=now();persist();return self.response(200,{'ok':True})
                 if path=='/api/admin':host_auth(r,data.get('host'));admin(r,data);r['saved_at']=now();persist();return self.response(200,{'ok':True})
-                if path=='/api/leave':need(p,'Not enrolled.');p['status']='withdrawn';p['forfeited']=True;p['photo']='';p['grades']={};p['adjustment']=0;r['saved_at']=now();persist();return self.response(200,{'ok':True})
+                if path=='/api/leave':
+                    need(p,'Not enrolled.');p['status']='withdrawn';p['forfeited']=True;p['photo']='';p['grades']={};p['adjustment']=0
+                    for m in r.get('missions',[]):
+                        if m['pid']==p['id']:m['status']='cancelled'
+                    r['saved_at']=now();persist();return self.response(200,{'ok':True})
                 raise Error('Not found.')
         except (Error,ValueError,TypeError,KeyError) as e:return self.response(400,{'error':str(e) or 'Invalid request.'})
         except Exception as e:print('Server error:',repr(e),flush=True);return self.response(500,{'error':'The university experienced an administrative failure.'})

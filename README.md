@@ -1,3 +1,7 @@
+# V7 update — The Accreditation Scandal Edition
+
+See [V7-RELEASE-NOTES.md](V7-RELEASE-NOTES.md) for current gameplay changes, tests and deployment instructions. Create a fresh room after updating. Older documentation below describes earlier versions.
+
 # University of No Damn Sense | Version 0.2 | Dean edition
 
 A mobile-first, shared-room party game for 5–9 guests plus the host. All four courses, orientation, and commencement are included. The Dean is a non-competing administrator with private answer keys, prompts, judging and discretionary powers.

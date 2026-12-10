@@ -18,7 +18,7 @@ class V6(unittest.TestCase):
  def test_dean_rating(self):
   self.start('defense');r=self.r;g.advance(r);g.advance(r);rd=r['round'];peer=next(p for p in (self.a,self.b) if p['id']!=rd['speaker']);g.submit(r,peer,{'version':r['version'],'rating':3});g.tick(r);self.assertEqual(r['phase'],'vote');g.admin(r,{'action':'judge','rating':5,'version':r['version']});g.tick(r);self.assertEqual(r['phase'],'reveal');self.assertEqual(rd['result'],84)
  def test_final(self):
-  g.start_course(self.r,'final');r=self.r;self.assertEqual(r['phase'],'personal');g.advance(r);self.assertEqual(r['phase'],'champion');g.advance(r);self.assertEqual(r['phase'],'recap');g.advance(r);self.assertEqual(r['phase'],'ranking');self.assertIsNone(r['deadline'])
+  g.start_course(self.r,'final');r=self.r;self.assertEqual(r['phase'],'grading');g.advance(r);self.assertEqual(r['phase'],'personal');g.advance(r);self.assertEqual(r['phase'],'champion');r['deadline']=g.now()-1;g.advance(r);self.assertEqual(r['phase'],'recap');g.advance(r);self.assertEqual(r['phase'],'ranking');self.assertIsNone(r['deadline'])
  def test_three(self):
   g.join(self.r,'C','','M');self.start('project');self.assertEqual([len(t['members']) for t in self.r['round']['teams']],[3])
  def test_forfeit(self):
