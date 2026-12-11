@@ -7,7 +7,9 @@ class Tests(unittest.TestCase):
  def start(self,c):g.start_course(self.r,c);g.advance(self.r);g.advance(self.r)
  def test_ready(self):
   r=self.r;g.advance(r);self.assertEqual(r['phase'],'intro')
-  for p in self.ps:self.submit(p,ready=True,demo=0)
+  for p in self.ps:
+   if g.view(r,p).get("mission"):self.submit(p,missionAck=True)
+   self.submit(p,practice=True,choice=0,wager=1);self.submit(p,ready=True)
   g.tick(r);self.assertEqual(r['phase'],'countdown');self.assertAlmostEqual(r['deadline']-g.now(),3,places=0)
   r['deadline']=g.now()-1;g.tick(r);self.assertEqual(r['phase'],'question')
   for p in self.ps:self.submit(p,choice=r['round']['q'][3],wager=2)
@@ -24,7 +26,7 @@ class Tests(unittest.TestCase):
   self.start('project');r=self.r;rd=r['round'];self.assertEqual(sorted(len(t['members']) for t in rd['teams']),[2,3]);self.assertEqual(len(r['projects']),1);self.assertEqual(len({t['q'][0] for t in rd['teams']}),2)
   for p in self.ps:self.submit(p,ready=True)
   g.tick(r);self.assertEqual(r['phase'],'plan');g.advance(r)
-  while r['phase']=='pitch':g.advance(r)
+  while r['phase'] in ('pitchprep','pitch'):g.advance(r)
   self.assertIsNone(r['deadline']);
   for p in self.ps:self.submit(p,votes={t['id']:4 for t in rd['teams'] if p['id'] not in t['members']})
   g.tick(r);self.assertEqual(r['phase'],'reveal');g.advance(r);self.assertEqual(r['phase'],'standings');g.advance(r);self.assertEqual(r['course'],'defense')
@@ -35,5 +37,5 @@ class Tests(unittest.TestCase):
   g.tick(r);self.assertEqual(r['phase'],'vote');g.admin(r,{'action':'skipjudge'});g.tick(r);self.assertEqual(r['phase'],'reveal')
  def test_single_team(self):
   for p in self.ps[2:]:p['status']='withdrawn'
-  self.start('project');r=self.r;self.assertEqual(len(r['round']['teams']),1);g.advance(r);g.advance(r);g.advance(r);g.tick(r);self.assertEqual(r['phase'],'vote');g.admin(r,{'action':'judge','team':'1','rating':4,'version':r['version']});g.tick(r);self.assertEqual(r['phase'],'reveal')
+  self.start('project');r=self.r;self.assertEqual(len(r['round']['teams']),1);g.advance(r);g.advance(r);g.advance(r);g.advance(r);g.tick(r);self.assertEqual(r['phase'],'vote');g.admin(r,{'action':'judge','team':'1','rating':4,'version':r['version']});g.tick(r);self.assertEqual(r['phase'],'reveal')
 if __name__=='__main__':unittest.main()

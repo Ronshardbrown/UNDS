@@ -95,7 +95,7 @@ def tick(r):
 RULES={
  'trivia':dict(steps=['Choose the best answer. Read carefully; some questions are sneakier than they look.','Choose your wager: low risk, confident or reckless. Correct answers earn 65, 85 or 100 points; incorrect answers earn 35, 15 or 0.','Lock your answer. Results appear as soon as everyone submits (or time expires). Tap Continue after reviewing your result.'],demo='A race runner passes the person in second place. What position is the runner in now?',options=['First','Second','Third','Impossible to know'],correct=1,feedback='Second place. You took their position, not first place.'),
  'probation':dict(steps=['Read the fictional case. Your assigned classmate is the person your targeted choices could penalize; they are not necessarily targeting you.','Pick a move. Some choices affect only your own grade, others deduct points from your assigned classmate, and some deduct points from every other student. Your own decision always has a base grade; some moves also add or subtract up to 0.10 cumulative GPA. A shield never cancels a cost you choose yourself.','You have ONE shield for the entire course. Arm it before locking a decision to cancel every incoming penalty from other students in that case. It cannot change your own base grade. It is spent even if nobody targets you.','Read your private statement: each anonymous penalty, amount deducted or blocked, and your final score. Nobody sees who sent the penalties. Tap Continue when ready.'],demo='A donor offers you a scholarship if you blame your assigned classmate for the missing catering budget. What is your move?',options=['Take the blame yourself','Accept the deal and blame the classmate','Demand an audit of the entire class','Decline and protect your grade'],correct=None,feedback='There is no right moral answer. In a live case, these moves can have different base grades and affect you, a classmate or everyone else.'),
- 'project':dict(steps=['Find your team using the giant colored letter on your phone. Gather in person and tap Ready.','Each team gets a different crisis and each member a role. Build one bold pitch together in 150 seconds. Include a solution, a concrete number, and a memorable slogan.','Present in 60 seconds per team. The Dean may add a surprise complication or ask a follow-up.','Grade the other teams from 1 to 5; there is no voting timer. If there is just one team, the Dean grades it.'],demo='Practice pitch: Your luxury hotel accidentally advertises a parking garage as an ocean-view suite. Which angle would you pitch?',options=['Rebrand it as an exclusive urban retreat','Refund guests and redesign the experience','Offer a ridiculous upgrade package','Invent an entirely new business model'],correct=None,feedback='Any creative direction works if you can defend it. In the real project, combine your ideas with your teammate.'),
+ 'project':dict(steps=['Find your team using the giant colored letter on your phone. Gather in person and tap Ready.','Each team gets a different crisis and each member a role. Build one bold pitch together in 150 seconds. Include a solution, a concrete number, and a memorable slogan.','Each team gets 15 seconds to get ready, then 60 seconds to present. The Dean may add a surprise complication or ask a follow-up.','Grade the other teams from 1 to 5; there is no voting timer. If there is just one team, the Dean grades it.'],demo='Practice pitch: Your luxury hotel accidentally advertises a parking garage as an ocean-view suite. Which angle would you pitch?',options=['Rebrand it as an exclusive urban retreat','Refund guests and redesign the experience','Offer a ridiculous upgrade package','Invent an entirely new business model'],correct=None,feedback='Any creative direction works if you can defend it. In the real project, combine your ideas with your teammate.'),
  'defense':dict(steps=['When your name is called, read your thesis and required terms. You have 15 seconds to prepare.','Defend the thesis aloud for up to 60 seconds. Work the required terms into your argument.','The Dean may ask a follow-up. Classmates rate delivery, creativity and persuasion from 1 to 5 without a timer. The Dean’s locked rating counts for 60%, and peer ratings for 40%; if the Dean skips, peer ratings count for 100%.'],demo='Practice thesis: Why every group chat needs a constitution. Pick an argument starter.',options=['Screenshots are legally binding','The group chat needs separation of powers','Due process before removing a member','An emergency clause for unread messages'],correct=None,feedback='Each argument could work. Try saying one sentence out loud before tapping Ready.')}
 MISSIONS=[
  ('Victim of the Institution','Convince another student that you are the victim of an academic conspiracy. Get them to publicly defend you or question the university on your behalf.',1,None),
@@ -143,7 +143,7 @@ def finalize_awards(r):
 def start_course(r,c):
     r['course']=c;r['index']=0;r['round']=None;r['event']=None
     if c in COURSES:
-        r['ready']={};assign_mission(r,c);setphase(r,'intro')
+        r['ready']={};r['practice_results']={};assign_mission(r,c);setphase(r,'intro')
     else:
         setphase(r,'grading',45)
 def begin_course(r):
@@ -181,7 +181,11 @@ def simulate(r):
         pid=p['id'];ph=r['phase'];rd=r['round'] or {};c=r['course'];data={'version':r['version']}
         if ph in ('intro','gather') or (ph=='reveal' and c in ('trivia','probation')):
             if pid not in required(r) or pid in r.get('ready',{}):continue
-            data.update(ready=True,demo=0)
+            if ph=='intro':
+                m=next((m for m in r.get('missions',[]) if m['course']==c and m['pid']==pid),None)
+                if m and not m.get('acknowledged'):submit(r,p,dict(data,missionAck=True))
+                if c in ('trivia','probation') and pid not in r.get('practice_results',{}):submit(r,p,dict(data,practice=True,choice=0,wager=1,shield=False))
+            data.update(ready=True)
         elif ph=='question' and pid in rd.get('eligible',[]) and pid not in rd.get('answers',{}):data.update(choice=RNG.randrange(4),wager=1,shield=False)
         elif ph=='vote' and pid in required(r) and pid not in rd.get('votes',{}):
             if c=='project':data['votes']={t['id']:4 for t in repair_teams(r) if pid not in t['members']}
@@ -250,7 +254,7 @@ def repair_teams(r):
 def start_pitch(r):
     rd=r['round'];teams=repair_teams(r);rd['pitch_order']=[t['id'] for t in teams];rd['pitch']=0
     if not teams:return finish_project(r)
-    setphase(r,'pitch',DUR['project'][1])
+    setphase(r,'pitchprep',15)
 def finish_project(r):
     rd=r['round'];teams=repair_teams(r);tot={t['id']:[] for t in teams}
     for pid,vote in rd['votes'].items():
@@ -296,11 +300,14 @@ def advance(r):
     if c=='project':
         if ph=='gather':return setphase(r,'plan',DUR[c][0])
         if ph=='plan':return start_pitch(r)
-        if ph=='pitch':
+        if ph=='pitchprep':
+            if any(t['id']==rd['pitch_order'][rd['pitch']] for t in repair_teams(r)):return setphase(r,'pitch',DUR[c][1])
+            # A team may withdraw during its preparation. Skip it safely.
+        if ph in ('pitch','pitchprep'):
             rd['pitch']+=1
             while rd['pitch']<len(rd['pitch_order']):
                 team=next(t for t in repair_teams(r) if t['id']==rd['pitch_order'][rd['pitch']]) if any(t['id']==rd['pitch_order'][rd['pitch']] for t in repair_teams(r)) else None
-                if team: return setphase(r,'pitch',DUR[c][1])
+                if team: return setphase(r,'pitchprep',15)
                 rd['pitch']+=1
             return setphase(r,'vote')
         if ph=='vote':return finish_project(r)
@@ -333,6 +340,28 @@ def superlatives(r):
     return out
 def photo_url(r,who,photo):
     return '/photo/'+r['code']+'/'+who+'/'+hashlib.sha256(photo.encode()).hexdigest()[:16] if photo else ''
+# Practice uses the real question/grade layout, but never touches live scores or shields.
+PRACTICE_PROBATION=[(85,0,'self',-.10),(95,-25,'target',.10),(90,-10,'all',0),(75,0,'self',0)]
+def practice_view(r,p):
+    c=r['course'];q=RULES[c];saved=r.get('practice_results',{}).get(p['id']);out=dict(question=q['demo'],options=q['options'],eligible=True,submitted=False,total=0)
+    if c=='probation':
+        out['target']='Practice classmate (simulated)'
+        out['effects']=[('Your own grade only' if not x[1] else 'Every other student' if x[2]=='all' else 'Assigned classmate')+(f' · Your GPA {x[3]:+.2f}' if x[3] else '') for x in PRACTICE_PROBATION]
+    if saved is not None:
+        out.update(result={p['id']:saved},correct=q['correct'],explanation=q['feedback'])
+    return out
+
+def lock_practice(r,p,data):
+    c=r['course'];pid=p['id'];ch=data.get('choice');need(type(ch)==int and 0<=ch<4,'Select an answer.')
+    results=r.setdefault('practice_results',{});need(pid not in results,'Practice is already locked.')
+    if c=='trivia':
+        w=data.get('wager');need(type(w)==int and 0<=w<=2,'Choose a confidence level.')
+        results[pid]=dict(choice=ch,wager=w,points=([65,85,100] if ch==RULES[c]['correct'] else [35,15,0])[w])
+    else:
+        base,_,_,personal=PRACTICE_PROBATION[ch];shield=data.get('shield') is True
+        penalties=[dict(label='Targeted classmate deduction (simulated)',amount=15),dict(label='Class-wide deduction (simulated)',amount=10)]
+        results[pid]=dict(choice=ch,base=base,points=max(0,base-(0 if shield else 25)),shield=shield,impact=0 if shield else -25,blocked=25 if shield else 0,penalties=penalties,personal=personal)
+
 def view(r,p=None,is_host=False):
     c=r['course'];ph=r['phase'];rd=r['round'];pid=p['id'] if p else None
     s=dict(code=r['code'],course=c,label=LABELS[c],phase=ph,index=r['index']+1,version=r['version'],deadline=r['deadline'],serverTime=now(),paused=r['paused'],remaining=r['remaining'],announcement=r['announcement'],allowLate=r['allow_late'],players=standings(r),active=len(active(r)),me=player_public(p) if p else None,immunity=p['immunity'] if p else None,host=is_host,round=None)
@@ -352,7 +381,10 @@ def view(r,p=None,is_host=False):
         if c=='final' and ph=='grading':s['deanPrivate']['recommendations']=recommend_awards(r)
     if c=='final': s['awards']=awards(r);s['song']=SONG;s['recap']=superlatives(r)
     if c in COURSES:s.update(credits=CREDITS[c],number=NUMBERS[c])
-    if ph=='intro':s['rules']={k:v for k,v in RULES[c].items() if k not in ('correct','feedback')};return s
+    if ph=='intro':
+        s['rules']={k:v for k,v in RULES[c].items() if k not in ('correct','feedback')}
+        if p and c in ('trivia','probation'):s['practice']=practice_view(r,p)
+        return s
     if ph in ('countdown','standings'):return s
     if not rd or c in ['lobby','final']:return s
     if c in ['trivia','probation']:
@@ -365,7 +397,7 @@ def view(r,p=None,is_host=False):
         if ph=='reveal':
             s['round']['result']=({pid:rd['result'][pid]} if pid in rd['result'] else {}) if c=='probation' and not is_host else rd['result'];s['round']['correct']=q[3] if c=='trivia' else None;s['round']['explanation']=q[4] if c=='trivia' else 'Grades reflect the fictional university’s arbitrary scoring policy. Shields block classmate penalties.'
     elif c=='project':
-        teams=repair_teams(r);myteam=next((t for t in teams if pid in t['members']),None);current=rd.get('pitch_order',[]);pitch_id=current[rd['pitch']] if ph=='pitch' and rd['pitch']<len(current) else None
+        teams=repair_teams(r);myteam=next((t for t in teams if pid in t['members']),None);current=rd.get('pitch_order',[]);pitch_id=current[rd['pitch']] if ph in ('pitch','pitchprep') and rd['pitch']<len(current) else None
         publicteams=[dict(id=t['id'],name=t['name'],members=t['members'],speaker=t['speaker'],submission=t['submission'] if ph not in ('gather','plan') or myteam==t or is_host else '',title=t['q'][0] if (myteam==t or is_host or ph in ('pitch','vote','reveal')) and ph!='gather' else '',question=t['q'][1] if (myteam==t or is_host or ph in ('pitch','vote','reveal')) and ph!='gather' else '') for t in teams]
         s['round']=dict(title=myteam['q'][0] if myteam and ph!='gather' else 'Team assignments',question=myteam['q'][1] if myteam and ph!='gather' else '',teams=publicteams,myTeam=myteam['id'] if myteam else None,role=rd['roles'].get(pid) if ph!='gather' else None,pitch=pitch_id,eligible=bool(myteam),submitted=pid in rd['votes'],total=len(r['projects']))
         s['round']['complications']=rd.get('complications',[])
@@ -382,8 +414,16 @@ def submit(r,p,data):
         m=next((m for m in r.get('missions',[]) if m['pid']==p['id'] and m['course']==r['course'] and m['status']=='assigned'),None);need(m and r['phase']!='standings','Your mission deadline has passed.');m['claimed']=True;return
     need(not r['paused'] and not r['event'],'Class is paused.');need(data.get('version')==r['version'],'That assignment has already ended.')
     pid=p['id'];c=r['course'];ph=r['phase'];rd=r['round']
+    if ph=='intro':
+        m=next((m for m in r.get('missions',[]) if m['pid']==pid and m['course']==c),None)
+        if data.get('missionAck') is True:
+            need(m,'No private assignment.');m['acknowledged']=True;return
+        if data.get('practice') is True or data.get('ready') is True:
+            need(not m or m.get('acknowledged'),'Read your private assignment first.')
+        if data.get('practice') is True:
+            need(c in ('trivia','probation'),'No practice required.');return lock_practice(r,p,data)
     if data.get('ready') is True and (ph in ('intro','gather') or (ph=='reveal' and c in ('trivia','probation'))):
-        need(pid in required(r),'Wait for the next assignment.');need(ph!='intro' or (type(data.get('demo'))==int and 0<=data['demo']<len(RULES[c]['options'])),'Complete the practice assignment first.');r['ready'][pid]=True;return
+        need(pid in required(r),'Wait for the next assignment.');need(ph!='intro' or c not in ('trivia','probation') or pid in r.get('practice_results',{}),'Lock the practice answer first.');r['ready'][pid]=True;return
     need(rd,'No assignment is open.')
     if c in ['trivia','probation'] and ph=='question':
         need(pid in rd['eligible'] and pid not in rd['answers'],'You are not eligible or already submitted.');ch=data.get('choice');need(type(ch)==int and 0<=ch<4,'Select an answer.')

@@ -10,7 +10,11 @@ class Stability(unittest.TestCase):
     for p in ps:
      st=g.view(r,p);self.assertEqual(st['phase'],ph);self.assertEqual(st['version'],v)
      if ph in ('intro','gather') or ph=='reveal' and c in ('trivia','probation'):
-      if p['id'] in g.required(r):g.submit(r,p,{'version':v,'ready':True,'demo':0})
+      if p['id'] in g.required(r):
+       if ph=='intro':
+        if st.get('mission'):g.submit(r,p,{'version':v,'missionAck':True})
+        if c in ('trivia','probation'):g.submit(r,p,{'version':v,'practice':True,'choice':0,'wager':1})
+       g.submit(r,p,{'version':v,'ready':True})
      elif ph=='question':g.submit(r,p,{'version':v,'choice':0,'wager':1})
      elif ph=='vote' and p['id'] in g.required(r):
       d={'version':v,'rating':4} if c=='defense' else {'version':v,'votes':{t['id']:4 for t in rd['teams'] if p['id'] not in t['members']}}

@@ -8,7 +8,9 @@ class V7(unittest.TestCase):
   self.assertEqual(g.view(r,p)['mission']['title'],m['title']);self.assertNotIn('mission',g.view(r,other));self.assertNotIn('missionReveal',g.view(r));self.assertNotIn('deanPrivate',g.view(r));self.assertEqual(g.view(r,None,True)['deanPrivate']['missions'][0],m)
   g.submit(r,p,{'missionClaim':True});self.assertTrue(m['claimed']);self.assertEqual(r['phase'],'intro');self.assertEqual(r['ready'],{})
   g.admin(r,{'action':'missionVerdict','course':'trivia','verdict':'success'});self.assertEqual(p.get('adjustment',0),0)
-  for x in self.ps:g.submit(r,x,{'version':r['version'],'ready':True,'demo':0})
+  for x in self.ps:
+   if x==p:g.submit(r,x,{'version':r['version'],'missionAck':True})
+   g.submit(r,x,{'version':r['version'],'practice':True,'choice':0,'wager':1});g.submit(r,x,{'version':r['version'],'ready':True})
   g.tick(r);self.assertEqual(r['phase'],'countdown');g.start_course(r,'probation');self.assertNotEqual(r['missions'][1]['pid'],m['pid']);self.assertNotEqual(r['missions'][1]['title'],m['title'])
   with self.assertRaises(g.Error):g.submit(r,p,{'missionClaim':True})
   g.start_course(r,'final');self.assertNotIn('missionReveal',g.view(r));g.advance(r);self.assertEqual(p['adjustment'],.2);g.settle_missions(r);self.assertEqual(p['adjustment'],.2);g.advance(r);g.advance(r);self.assertEqual(r['phase'],'champion');r['deadline']=g.now()-1;g.advance(r);self.assertEqual(r['phase'],'missions');self.assertEqual(len(g.view(r)['missionReveal']),2)
@@ -20,7 +22,7 @@ class V7(unittest.TestCase):
  def test_team_four(self):
   r=self.r;g.start_course(r,'project');g.advance(r);g.advance(r);self.assertEqual(len(g.view(r)['round']['teams']),2);self.assertEqual([len(t['members']) for t in r['round']['teams']],[2,2]);g.advance(r);g.advance(r);self.assertEqual(g.view(r)['round']['pitch'],'1');team_b=r['round']['teams'][1]
   for pid in team_b['members']:r['players'][pid]['status']='disconnected'
-  g.advance(r);self.assertEqual(g.view(r)['round']['pitch'],'2');self.assertEqual(len(g.view(r)['round']['teams']),2);g.advance(r);self.assertEqual(r['phase'],'vote')
+  g.advance(r);g.advance(r);self.assertEqual(g.view(r)['round']['pitch'],'2');self.assertEqual(len(g.view(r)['round']['teams']),2);g.advance(r);g.advance(r);self.assertEqual(r['phase'],'vote')
  def test_question_counts(self):
   r=self.r;self.assertEqual(len(r['trivia']),10);self.assertEqual(len(r['probation']),6);self.assertEqual(len(g.TRIVIA),40);self.assertEqual(len(g.DEFENSE),30);self.assertEqual(len(g.PROJECTS),12);self.assertEqual(len(g.PROBATION),24)
 if __name__=='__main__':unittest.main()
